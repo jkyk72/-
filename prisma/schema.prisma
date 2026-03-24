@@ -1,0 +1,157 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(cuid())
+  name      String?
+  email     String   @unique
+  createdAt DateTime @default(now())
+
+  socialAccounts        SocialAccount[]
+  assets                Asset[]
+  drafts                Draft[]
+  posts                 Post[]
+  engagementTargets     EngagementTarget[]
+  engagementSuggestions EngagementSuggestion[]
+  auditLogs             AuditLog[]
+
+  @@map("users")
+}
+
+model SocialAccount {
+  id                    String    @id @default(cuid())
+  userId                String
+  provider              String
+  accountName           String
+  accessTokenEncrypted  String?
+  refreshTokenEncrypted String?
+  scopes                String?
+  expiresAt             DateTime?
+  createdAt             DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("social_accounts")
+}
+
+model Asset {
+  id           String   @id @default(cuid())
+  userId       String
+  type         String   // 'image' | 'video'
+  url          String
+  width        Int?
+  height       Int?
+  metadataJson String?  @db.Text
+  createdAt    DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("assets")
+}
+
+model Draft {
+  id                    String   @id @default(cuid())
+  userId                String
+  baseText              String   @db.Text
+  purpose               String   // 'marketing' | 'daily' | 'announcement'
+  tone                  String   // 'polite' | 'casual' | 'professional' etc.
+  ngWordsJson           String?  @db.Text
+  selectedProvidersJson String   @db.Text // JSON array of provider strings
+  assetIds              String?  @db.Text // JSON array of asset IDs
+  createdAt             DateTime @default(now())
+
+  user            User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  generatedCopies GeneratedCopy[]
+
+  @@map("drafts")
+}
+
+model GeneratedCopy {
+  id           String   @id @default(cuid())
+  draftId      String
+  provider     String
+  variant      String   // 'secure' | 'normal' | 'aggressive'
+  body         String   @db.Text
+  hashtagsJson String?  @db.Text
+  hook         String?  @db.Text
+  cta          String?  @db.Text
+  createdAt    DateTime @default(now())
+
+  draft Draft @relation(fields: [draftId], references: [id], onDelete: Cascade)
+
+  @@map("generated_copies")
+}
+
+model Post {
+  id              String    @id @default(cuid())
+  userId          String
+  provider        String
+  assetIdsJson    String?   @db.Text
+  body            String    @db.Text
+  scheduledAt     DateTime?
+  status          String    @default("draft") // 'draft' | 'approved' | 'scheduled' | 'published' | 'failed'
+  providerPostId  String?
+  providerPostUrl String?
+  errorMessage    String?   @db.Text
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("posts")
+}
+
+model EngagementTarget {
+  id               String    @id @default(cuid())
+  userId           String
+  provider         String
+  handle           String
+  displayName      String?
+  source           String    @default("manual") // 'manual' | 'csv' | 'api'
+  score            Int       @default(0)
+  lastInteractedAt DateTime?
+  createdAt        DateTime  @default(now())
+
+  user        User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  suggestions EngagementSuggestion[]
+
+  @@map("engagement_targets")
+}
+
+model EngagementSuggestion {
+  id             String    @id @default(cuid())
+  userId         String
+  targetId       String
+  type           String    // 'like' | 'comment'
+  suggestionText String?   @db.Text
+  intent         String?   // 'praise' | 'question' | 'empathy'
+  status         String    @default("pending") // 'pending' | 'approved' | 'executed' | 'skipped'
+  approvedAt     DateTime?
+  executedAt     DateTime?
+  createdAt      DateTime  @default(now())
+
+  user   User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  target EngagementTarget @relation(fields: [targetId], references: [id], onDelete: Cascade)
+
+  @@map("engagement_suggestions")
+}
+
+model AuditLog {
+  id          String   @id @default(cuid())
+  userId      String
+  action      String
+  entityType  String
+  entityId    String
+  payloadJson String?  @db.Text
+  createdAt   DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("audit_logs")
+}
