@@ -1,20 +1,11 @@
 import { NextResponse } from "next/server";
-import { prisma } from "@/lib/db";
+import { store } from "@/lib/mock-store";
 import { getConnector } from "@/lib/connectors";
 import { Provider } from "@/types";
 
-// Cron endpoint: publish scheduled posts that are due
 export async function GET() {
   try {
-    const now = new Date();
-
-    const duePosts = await prisma.post.findMany({
-      where: {
-        status: "scheduled",
-        scheduledAt: { lte: now },
-      },
-    });
-
+    const duePosts = store.getScheduledDuePosts();
     const results = [];
 
     for (const post of duePosts) {
@@ -22,13 +13,9 @@ export async function GET() {
       const caps = connector.capabilities();
 
       if (!caps.canPublish) {
-        // Mark as failed since we can't actually publish
-        await prisma.post.update({
-          where: { id: post.id },
-          data: {
-            status: "failed",
-            errorMessage: `${post.provider} does not support direct publishing`,
-          },
+        store.updatePost(post.id, {
+          status: "failed",
+          errorMessage: `${post.provider} does not support direct publishing`,
         });
         results.push({ id: post.id, status: "failed", reason: "canPublish=false" });
         continue;
@@ -40,21 +27,15 @@ export async function GET() {
           assets: post.assetIdsJson ? JSON.parse(post.assetIdsJson) : undefined,
         });
 
-        await prisma.post.update({
-          where: { id: post.id },
-          data: {
-            status: "published",
-            providerPostId: pubResult.providerPostId,
-            providerPostUrl: pubResult.providerPostUrl,
-          },
+        store.updatePost(post.id, {
+          status: "published",
+          providerPostId: pubResult.providerPostId,
+          providerPostUrl: pubResult.providerPostUrl,
         });
         results.push({ id: post.id, status: "published" });
       } catch (err: unknown) {
         const msg = err instanceof Error ? err.message : "Unknown error";
-        await prisma.post.update({
-          where: { id: post.id },
-          data: { status: "failed", errorMessage: msg },
-        });
+        store.updatePost(post.id, { status: "failed", errorMessage: msg });
         results.push({ id: post.id, status: "failed", reason: msg });
       }
     }

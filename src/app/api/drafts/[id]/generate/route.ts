@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { prisma } from "@/lib/db";
-import { generateCopies } from "@/lib/ai/generate-copies";
+import { store } from "@/lib/mock-store";
+import { mockGenerateCopies } from "@/lib/ai/mock-generate";
 import { Provider, Purpose, Tone } from "@/types";
 
 export async function POST(
@@ -8,9 +8,7 @@ export async function POST(
   { params }: { params: { id: string } }
 ) {
   try {
-    const draft = await prisma.draft.findUnique({
-      where: { id: params.id },
-    });
+    const draft = store.getDraft(params.id);
 
     if (!draft) {
       return NextResponse.json({ error: "Draft not found" }, { status: 404 });
@@ -21,7 +19,8 @@ export async function POST(
       ? JSON.parse(draft.ngWordsJson)
       : [];
 
-    const results = await generateCopies({
+    // Use mock generator (no API key needed)
+    const results = mockGenerateCopies({
       baseText: draft.baseText,
       purpose: draft.purpose as Purpose,
       tone: draft.tone as Tone,
@@ -29,20 +28,17 @@ export async function POST(
       providers,
     });
 
-    // Save generated copies to DB
+    // Save generated copies
     const copies = [];
     for (const result of results) {
       for (const v of result.variants) {
-        const copy = await prisma.generatedCopy.create({
-          data: {
-            draftId: draft.id,
-            provider: result.provider,
-            variant: v.variant,
-            body: v.body,
-            hashtagsJson: JSON.stringify(v.hashtags),
-            hook: v.hook,
-            cta: v.cta,
-          },
+        const copy = store.addGeneratedCopy(draft.id, {
+          provider: result.provider,
+          variant: v.variant,
+          body: v.body,
+          hashtagsJson: JSON.stringify(v.hashtags),
+          hook: v.hook,
+          cta: v.cta,
         });
         copies.push(copy);
       }
@@ -51,9 +47,6 @@ export async function POST(
     return NextResponse.json({ results, copies });
   } catch (error) {
     console.error("Generate error:", error);
-    return NextResponse.json(
-      { error: "Generation failed" },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: "Generation failed" }, { status: 500 });
   }
 }

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { prisma } from "@/lib/db";
+import { store } from "@/lib/mock-store";
 import { DEMO_USER_ID } from "@/lib/utils";
 import { parse } from "csv-parse/sync";
 
@@ -27,14 +27,14 @@ export async function POST(req: NextRequest) {
 
       if (!handle) continue;
 
-      const target = await prisma.engagementTarget.create({
-        data: {
-          userId: DEMO_USER_ID,
-          provider,
-          handle,
-          displayName: displayName || null,
-          source: "csv",
-        },
+      const target = store.createTarget({
+        userId: DEMO_USER_ID,
+        provider,
+        handle,
+        displayName: displayName || null,
+        source: "csv",
+        score: 0,
+        lastInteractedAt: null,
       });
       targets.push(target);
     }

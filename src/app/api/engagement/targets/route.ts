@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { prisma } from "@/lib/db";
+import { store } from "@/lib/mock-store";
 import { DEMO_USER_ID } from "@/lib/utils";
 
 export async function POST(req: NextRequest) {
@@ -14,14 +14,14 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const target = await prisma.engagementTarget.create({
-      data: {
-        userId: DEMO_USER_ID,
-        provider,
-        handle,
-        displayName: displayName || null,
-        source: "manual",
-      },
+    const target = store.createTarget({
+      userId: DEMO_USER_ID,
+      provider,
+      handle,
+      displayName: displayName || null,
+      source: "manual",
+      score: 0,
+      lastInteractedAt: null,
     });
 
     return NextResponse.json({ target });
@@ -33,10 +33,7 @@ export async function POST(req: NextRequest) {
 
 export async function GET() {
   try {
-    const targets = await prisma.engagementTarget.findMany({
-      where: { userId: DEMO_USER_ID },
-      orderBy: { createdAt: "desc" },
-    });
+    const targets = store.getTargetsByUser(DEMO_USER_ID);
     return NextResponse.json({ targets });
   } catch (error) {
     console.error("Targets fetch error:", error);

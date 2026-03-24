@@ -1,44 +1,41 @@
 import { NextRequest, NextResponse } from "next/server";
-import { prisma } from "@/lib/db";
+import { store } from "@/lib/mock-store";
 import { DEMO_USER_ID } from "@/lib/utils";
-import { generateEngagementComments } from "@/lib/ai/generate-engagement";
-import { Tone } from "@/types";
+import { mockGenerateEngagementComments } from "@/lib/ai/mock-generate";
 
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
-    const { targetId, tone, ngWords } = body;
+    const { targetId, tone } = body;
 
     if (!targetId) {
       return NextResponse.json({ error: "targetId is required" }, { status: 400 });
     }
 
-    const target = await prisma.engagementTarget.findUnique({
-      where: { id: targetId },
-    });
+    const target = store.getTarget(targetId);
 
     if (!target) {
       return NextResponse.json({ error: "Target not found" }, { status: 404 });
     }
 
-    const comments = await generateEngagementComments({
+    // Use mock generator (no API key needed)
+    const comments = mockGenerateEngagementComments({
       targetHandle: target.handle,
       targetDisplayName: target.displayName || target.handle,
-      tone: (tone as Tone) || "casual",
-      ngWords: ngWords || [],
+      tone: tone || "casual",
     });
 
     const suggestions = [];
     for (const comment of comments) {
-      const suggestion = await prisma.engagementSuggestion.create({
-        data: {
-          userId: DEMO_USER_ID,
-          targetId: target.id,
-          type: "comment",
-          suggestionText: comment.text,
-          intent: comment.intent,
-          status: "pending",
-        },
+      const suggestion = store.createSuggestion({
+        userId: DEMO_USER_ID,
+        targetId: target.id,
+        type: "comment",
+        suggestionText: comment.text,
+        intent: comment.intent,
+        status: "pending",
+        approvedAt: null,
+        executedAt: null,
       });
       suggestions.push(suggestion);
     }

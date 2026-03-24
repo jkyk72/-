@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { prisma } from "@/lib/db";
+import { store } from "@/lib/mock-store";
 import { getConnector } from "@/lib/connectors";
 import { Provider } from "@/types";
 
@@ -8,7 +8,7 @@ export async function POST(
   { params }: { params: { id: string } }
 ) {
   try {
-    const post = await prisma.post.findUnique({ where: { id: params.id } });
+    const post = store.getPost(params.id);
     if (!post) {
       return NextResponse.json({ error: "Post not found" }, { status: 404 });
     }
@@ -32,29 +32,20 @@ export async function POST(
         assets: post.assetIdsJson ? JSON.parse(post.assetIdsJson) : undefined,
       });
 
-      const updated = await prisma.post.update({
-        where: { id: post.id },
-        data: {
-          status: "published",
-          providerPostId: result.providerPostId,
-          providerPostUrl: result.providerPostUrl,
-        },
+      const updated = store.updatePost(post.id, {
+        status: "published",
+        providerPostId: result.providerPostId,
+        providerPostUrl: result.providerPostUrl,
       });
 
       return NextResponse.json({ post: updated });
     } catch (pubError: unknown) {
       const errorMessage = pubError instanceof Error ? pubError.message : "Unknown publish error";
-      await prisma.post.update({
-        where: { id: post.id },
-        data: {
-          status: "failed",
-          errorMessage,
-        },
+      store.updatePost(post.id, {
+        status: "failed",
+        errorMessage,
       });
-      return NextResponse.json(
-        { error: errorMessage },
-        { status: 500 }
-      );
+      return NextResponse.json({ error: errorMessage }, { status: 500 });
     }
   } catch (error) {
     console.error("Publish error:", error);

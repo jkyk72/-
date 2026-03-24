@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { prisma } from "@/lib/db";
+import { store } from "@/lib/mock-store";
 import { DEMO_USER_ID } from "@/lib/utils";
 
 export async function POST(req: NextRequest) {
@@ -14,16 +14,14 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const draft = await prisma.draft.create({
-      data: {
-        userId: DEMO_USER_ID,
-        baseText,
-        purpose,
-        tone,
-        ngWordsJson: JSON.stringify(ngWords || []),
-        selectedProvidersJson: JSON.stringify(providers),
-        assetIds: assetIds ? JSON.stringify(assetIds) : null,
-      },
+    const draft = store.createDraft({
+      userId: DEMO_USER_ID,
+      baseText,
+      purpose,
+      tone,
+      ngWordsJson: JSON.stringify(ngWords || []),
+      selectedProvidersJson: JSON.stringify(providers),
+      assetIds: assetIds ? JSON.stringify(assetIds) : null,
     });
 
     return NextResponse.json({ draft });
@@ -35,11 +33,7 @@ export async function POST(req: NextRequest) {
 
 export async function GET() {
   try {
-    const drafts = await prisma.draft.findMany({
-      where: { userId: DEMO_USER_ID },
-      orderBy: { createdAt: "desc" },
-      include: { generatedCopies: true },
-    });
+    const drafts = store.getDraftsByUser(DEMO_USER_ID);
     return NextResponse.json({ drafts });
   } catch (error) {
     console.error("Drafts fetch error:", error);

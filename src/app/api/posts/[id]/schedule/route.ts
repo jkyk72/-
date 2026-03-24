@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { prisma } from "@/lib/db";
+import { store } from "@/lib/mock-store";
 
 export async function POST(
   req: NextRequest,
@@ -16,12 +16,9 @@ export async function POST(
       );
     }
 
-    const post = await prisma.post.update({
-      where: { id: params.id },
-      data: {
-        status: "scheduled",
-        scheduledAt: new Date(scheduledAt),
-      },
+    const post = store.updatePost(params.id, {
+      status: "scheduled",
+      scheduledAt: new Date(scheduledAt),
     });
 
     return NextResponse.json({ post });

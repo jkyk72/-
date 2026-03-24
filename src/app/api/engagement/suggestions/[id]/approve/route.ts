@@ -1,18 +1,19 @@
 import { NextRequest, NextResponse } from "next/server";
-import { prisma } from "@/lib/db";
+import { store } from "@/lib/mock-store";
 
 export async function POST(
   req: NextRequest,
   { params }: { params: { id: string } }
 ) {
   try {
-    const suggestion = await prisma.engagementSuggestion.update({
-      where: { id: params.id },
-      data: {
-        status: "approved",
-        approvedAt: new Date(),
-      },
+    const suggestion = store.updateSuggestion(params.id, {
+      status: "approved",
+      approvedAt: new Date(),
     });
+
+    if (!suggestion) {
+      return NextResponse.json({ error: "Suggestion not found" }, { status: 404 });
+    }
 
     return NextResponse.json({ suggestion });
   } catch (error) {

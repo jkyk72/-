@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { prisma } from "@/lib/db";
+import { store } from "@/lib/mock-store";
 import { DEMO_USER_ID } from "@/lib/utils";
 import { writeFile, mkdir } from "fs/promises";
 import path from "path";
@@ -30,12 +30,13 @@ export async function POST(req: NextRequest) {
 
       const type = file.type.startsWith("video/") ? "video" : "image";
 
-      const asset = await prisma.asset.create({
-        data: {
-          userId: DEMO_USER_ID,
-          type,
-          url: `/uploads/${filename}`,
-        },
+      const asset = store.createAsset({
+        userId: DEMO_USER_ID,
+        type,
+        url: `/uploads/${filename}`,
+        width: null,
+        height: null,
+        metadataJson: null,
       });
 
       assets.push(asset);
@@ -44,9 +45,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ assets });
   } catch (error) {
     console.error("Upload error:", error);
-    return NextResponse.json(
-      { error: "Upload failed" },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: "Upload failed" }, { status: 500 });
   }
 }
